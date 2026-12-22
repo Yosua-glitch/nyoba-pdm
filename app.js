@@ -57,23 +57,44 @@ setInterval(refreshNotif, 30000); // cek pengingat tiap 30 detik
 
 /* ---------- Registrasi ---------- */
 const FIELDS = {
-  student:  [['name', 'Nama lengkap'], ['nim', 'NIM'], ['major', 'Jurusan'], ['email', 'Email @binus.ac.id', 'nama@binus.ac.id']],
-  lecturer: [['name', 'Nama lengkap'], ['nidn', 'NIDN'], ['email', 'Email dosen @binus.ac.id', 'nama@binus.ac.id']],
-  staff:    [['name', 'Nama lengkap'], ['nip', 'NIP'], ['unit', 'Unit'], ['email', 'Email @gmail.com', 'nama@gmail.com']]
+  student:  [['name', 'Nama lengkap'], ['nim', 'NIM'], ['major', 'Jurusan'], ['email', 'Email @binus.ac.id', 'nama@binus.ac.id'], ['password', 'Password (khusus web ini)']],
+  lecturer: [['name', 'Nama lengkap'], ['nidn', 'NIDN'], ['email', 'Email dosen @binus.ac.id', 'nama@binus.ac.id'], ['password', 'Password (khusus web ini)']],
+  staff:    [['name', 'Nama lengkap'], ['nip', 'NIP'], ['unit', 'Unit'], ['email', 'Email @gmail.com', 'nama@gmail.com'], ['password', 'Password (khusus web ini)']]
 };
 function roles() {
-  show(`<h1>Daftar sebagai</h1><p class="muted">Pilih peranmu di BINUS.</p><div class="roles">
+  show(`<h1>Masuk sebagai</h1><p class="muted">Pilih peranmu di BINUS.</p><div class="roles">
     <button class="card" data-r="student">Mahasiswa<small>NIM, jurusan, email</small></button>
     <button class="card" data-r="lecturer">Dosen<small>NIDN, email</small></button>
     <button class="card" data-r="staff">Karyawan<small>NIP, unit kerja, email</small></button></div>`);
-  on('[data-r]', b => form(b.dataset.r));
+  on('[data-r]', b => choose(b.dataset.r));
+}
+function choose(role) {
+  const label = { student: 'Mahasiswa', lecturer: 'Dosen', staff: 'Karyawan' }[role];
+  show(`<h1>${label}</h1><p class="muted">Sudah punya akun atau belum?</p><div class="actions"><button class="btn primary" id="toLogin">Login</button><button class="btn primary" id="toReg">Registrasi</button><button class="btn" id="back">Kembali</button></div>`);
+  document.getElementById('toLogin').onclick = () => login(role);
+  document.getElementById('toReg').onclick = () => form(role);
+  document.getElementById('back').onclick = roles;
+}
+function login(role) {
+  const mail = role === 'staff' ? 'Akun Gmail' : 'Akun BINUS';
+  const ph = role === 'staff' ? 'nama@gmail.com' : 'nama@binus.ac.id';
+  show(`<h1>Login</h1><form id="f"><label>${mail}</label><input name="email" type="email" placeholder="${ph}" required><label>Password (khusus web ini)</label><input name="password" type="password" required><div class="actions"><button class="btn primary">Login</button><button type="button" class="btn" id="back">Kembali</button></div></form>`);
+  document.getElementById('back').onclick = () => choose(role);
+  document.getElementById('f').onsubmit = async e => {
+    e.preventDefault();
+    const data = { role, ...Object.fromEntries(new FormData(e.target)) };
+    try { user = await api('/api/login', 'POST', data); }
+    catch (err) { return toast(err.message, true); }
+    localStorage.setItem('user', JSON.stringify(user)); lastUnread = null;
+    home(); refreshNotif();
+  };
 }
 function form(role, keep = {}) {
   const inputs = FIELDS[role].map(([k, l, ph]) => k === 'unit'
     ? `<label>${l}</label><select name="unit" required><option value="">Pilih unit</option>${meta.units.map(u => `<option ${keep.unit === u ? 'selected' : ''}>${u}</option>`).join('')}</select>`
     : `<label>${l}</label><input name="${k}" ${k === 'password' ? 'type="password" autocomplete="off"' : `value="${esc(keep[k] || '')}"`} ${k === 'email' ? `type="email" placeholder="${ph}"` : ''} required>`).join('');
   show(`<h1>Data diri</h1><form id="f">${inputs}<div class="actions"><button class="btn primary">Daftar</button><button type="button" class="btn" id="back">Kembali</button></div></form>`);
-  document.getElementById('back').onclick = roles;
+  document.getElementById('back').onclick = () => choose(role);
   document.getElementById('f').onsubmit = async e => {
     e.preventDefault();
     const data = { role, ...Object.fromEntries(new FormData(e.target)) };
@@ -81,7 +102,7 @@ function form(role, keep = {}) {
     const r = await wait3(api('/api/register', 'POST', data));
     if (r.status === 'rejected') {
       show(`<div class="center"><div class="big err">NOT VALIDATED</div><p class="muted">${esc(r.reason.message)}</p><button class="btn" id="retry">Perbaiki data</button></div>`);
-      return document.getElementById('retry').onclick = () => form(role, { ...data });
+      return document.getElementById('retry').onclick = () => form(role, { ...data, password: '' });
     }
     user = r.value; localStorage.setItem('user', JSON.stringify(user)); lastUnread = 0;
     done(); refreshNotif(); await delay(1800); home();

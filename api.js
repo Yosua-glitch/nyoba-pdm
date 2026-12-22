@@ -53,12 +53,31 @@ function validateUser(u) {
 
 const view = b => ({ ...b, sportName: FAC[b.sport].name, type: FAC[b.sport].type, userName: (db.users.find(u => u.id === b.userId) || {}).name });
 
+async function hashPw(pw, salt = crypto.randomUUID()) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: enc.encode(salt), iterations: 100000, hash: 'SHA-256' }, key, 256);
+  return salt + ':' + [...new Uint8Array(bits)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const publicUser = ({ password, ...u }) => u;
+const sameMail = (u, email) => u.password && u.email.toLowerCase() === String(email || '').trim().toLowerCase();
+
 const routes = {
+  'POST /api/login': async ({ body }) => {
+    const u = db.users.find(x => x.role === body.role && sameMail(x, body.email));
+    const pw = String(body.password || '');
+    if (!u || await hashPw(pw, u.password.split(':')[0]) !== u.password) throw fail(401, 'Email atau password salah.');
+    return publicUser(u);
+  },
   'GET /api/facilities': () => ({ fac: FAC, units: UNITS, open: OPEN, close: CLOSE }),
-  'POST /api/register': ({ body }) => {
-    const full = validateUser(body); db.users.push(full);
+  'POST /api/register': async ({ body }) => {
+    const full = validateUser(body), pw = String(body.password || '');
+    if (pw.length < 6) throw fail(422, 'Password minimal 6 karakter.');
+    full.password = await hashPw(pw);
+    if (db.users.some(u => sameMail(u, full.email))) throw fail(409, 'Email sudah terdaftar. Silakan login.');
+    db.users.push(full);
     notify(full.id, 'Selamat datang!', `Halo ${full.name}, akunmu sudah aktif. Yuk cek lapangan yang tersedia dan pesan jadwal olahragamu.`, 'success');
-    save(); return full;
+    save(); return publicUser(full);
   },
   'GET /api/availability': ({ q }) => db.bookings.filter(b => b.sport === q.get('sport') && b.date === q.get('date')).map(b => ({ court: b.court, hour: b.hour })),
   'GET /api/bookings': ({ q }) => db.bookings.filter(b => b.userId === q.get('userId')).map(view),
