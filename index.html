@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BINUS Sports Facility Booking System</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="topbar" id="topbar" hidden>
+    <button id="homeBtn" class="icon-btn" aria-label="Kembali ke menu utama">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg>
+    </button>
+    <button id="bellBtn" class="icon-btn" aria-label="Notifikasi">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      <span id="badge" class="badge" hidden>0</span>
+    </button>
+  </div>
+  <div id="panel" class="panel" hidden></div>
+  <main id="app" class="screen"></main>
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
